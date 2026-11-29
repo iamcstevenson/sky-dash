@@ -6,7 +6,8 @@
   "description": "Local dashboard for two Bluesky accounts",
   "type": "module",
   "scripts": {
-    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/server.ts"
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/server.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts"
   },
   "engines": { "node": ">=23.6" },
   "dependencies": {
