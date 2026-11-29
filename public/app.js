@@ -18,6 +18,7 @@ const state = {
   loading: false,
   done: false,
   posts: new Map(), // uri -> { post, viewer } for every rendered card
+  dupCards: new Map(), // Keywords: near-duplicate key -> the item shown for it (see foldSimilar)
 }
 
 function safeGet(k) { try { return localStorage.getItem(k) } catch { return null } }
@@ -306,8 +307,44 @@ function renderCard(item) {
         .map((k) => `<span class="kw-tag">${esc(k.query)}</span>`).join('')}</div>`
     : ''
   return `<article class="card" data-card="${esc(item.post.uri)}">
-    ${tags}${ctx}${renderPost(item.post, { followedBy: item.followedBy })}
+    ${tags}${renderSimilar(item.similar)}${ctx}${renderPost(item.post, { followedBy: item.followedBy })}
     <div class="acts">${renderActions(item.post, item.viewer)}</div></article>`
+}
+
+// Keywords: the same text and link card posted by other accounts (often spam or aggregators) shows once,
+// with a note saying who else posted it
+function renderSimilar(similar) {
+  if (!similar?.count) return ''
+  const shown = similar.handles.slice(0, 3).map((h) => `@${esc(h)}`).join(', ')
+  const others = similar.handles.length - 3
+  return `<div class="similar-note" title="Also posted by ${esc(similar.handles.map((h) => `@${h}`).join(', '))}">
+    +${similar.count} similar post${similar.count === 1 ? '' : 's'} from ${shown}${others > 0 ? ` and ${others} other${others === 1 ? '' : 's'}` : ''}</div>`
+}
+
+// A near-duplicate of a post already on screen (from an earlier page) is counted on that post instead
+function foldSimilar(items) {
+  return items.filter((item) => {
+    if (!item.dupKey) return true
+    const first = state.dupCards.get(item.dupKey)
+    if (!first) {
+      state.dupCards.set(item.dupKey, item)
+      return true
+    }
+    const a = first.similar ?? { count: 0, handles: [] }
+    const b = item.similar ?? { count: 0, handles: [] }
+    first.similar = {
+      count: a.count + 1 + b.count,
+      handles: [...new Set([...a.handles, item.post.author.handle, ...b.handles])],
+    }
+    const card = document.querySelector(`[data-card="${CSS.escape(first.post.uri)}"]`)
+    if (card) {
+      card.querySelector(':scope > .similar-note')?.remove()
+      const after = card.querySelector(':scope > .kw-tags')
+      const html = renderSimilar(first.similar)
+      after ? after.insertAdjacentHTML('afterend', html) : card.insertAdjacentHTML('afterbegin', html)
+    }
+    return false
+  })
 }
 
 // Words and "quoted phrases" from a search query, minus operators like lang:en or -word
@@ -425,6 +462,7 @@ async function loadFeed(reset = false) {
     state.cursor = null
     state.done = false
     state.posts.clear()
+    state.dupCards = new Map()
     $('#feed').innerHTML = ''
     $('#newBanner').hidden = true
   }
@@ -440,11 +478,12 @@ async function loadFeed(reset = false) {
     if (reset) v.loaded?.(data)
     const feed = $('#feed')
     const before = feed.children.length
-    feed.insertAdjacentHTML('beforeend', data.items.map(renderCard).join(''))
-    data.items.forEach((item, i) => item.keywords && highlight(feed.children[before + i], item.keywords))
+    const items = foldSimilar(data.items)
+    feed.insertAdjacentHTML('beforeend', items.map(renderCard).join(''))
+    items.forEach((item, i) => item.keywords && highlight(feed.children[before + i], item.keywords))
     if (state.view === 'trending' && tr.topic) {
       const terms = topicTerms(tr.topic)
-      data.items.forEach((_, i) => highlightTerms(feed.children[before + i], terms))
+      items.forEach((_, i) => highlightTerms(feed.children[before + i], terms))
     }
     state.cursor = data.cursor
     state.done = !data.cursor

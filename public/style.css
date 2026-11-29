@@ -420,6 +420,7 @@ a.pc-btn:hover { text-decoration: none; border-color: var(--accent); }
 .kw-verdict .link-btn { font-size: 12px; padding: 0 2px; }
 .kw-verdict .link-btn.bad { color: var(--muted); }
 .kw-verdict .link-btn.bad:hover { color: var(--danger); }
+.similar-note { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
 .kw-tag.hidden-tag { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .rules-intro { font-size: 13px; margin: 0 0 10px; }
 .rules-block { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }

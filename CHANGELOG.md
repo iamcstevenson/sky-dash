@@ -2,6 +2,7 @@
 
 ## November 2026
 
+- **Keywords show repeated posts once:** when several accounts post the same text and link card (often spam linking different sites), the newest shows with “+N similar posts from …” naming the others.
 - **Running on a server:** the README now covers setting Skydash up on a Linux server (systemd, Tailscale, self-update and encrypted backups) and moving to one from a Mac.
 - **Videos:** a #tag and the same word no longer both show in the cloud; feeds keep loading when a short page leaves the end of the list on screen; `npm test` runs the first tests (Videos matching, #tag searches and the cloud).
 - **Videos fixes:** opens on Posts only; clicking a #tag word on Everyone no longer fails ("Invalid request"); pages no longer come up empty with **Keep looking** when hidden posts (adult, blocked, muted) fill a page; swear words kept out of the cloud; the cloud stays put while a word is picked.

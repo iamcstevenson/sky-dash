@@ -23,7 +23,7 @@ Christian, on his own private server (originally his Mac), used from his Mac and
 | --- | --- |
 | Following | One feed of posts and replies from both accounts' follows over the last 72 hours, with replies shown in context and full threads on demand. |
 | Acting | Like, repost, reply, quote and post from either account, chosen per action, with a warning before both accounts like or repost the same post. |
-| Keywords | Public posts from anyone in the last 48 hours matching chosen keywords, with context rules so a keyword means one thing. Keywords can be edited in place, multi-word ones are searched as phrases, and groups are named, saved sets of keywords (issue #12). |
+| Keywords | Public posts from anyone in the last 48 hours matching chosen keywords, with context rules so a keyword means one thing. Keywords can be edited in place, multi-word ones are searched as phrases, and groups are named, saved sets of keywords (issue #12). The same text and link card posted by several accounts (spam and aggregators, each linking a different site) shows once, with a note of who else posted it. |
 | Follows | Per-follow stats: posts, replies and reposts in 14 days, repost share, last active, follows back, has interacted, overlap between the accounts. Bulk unfollow, mute and move-to-list, each confirmed, with Undo where possible. |
 | Trending | What's rising among the people followed, compared with the previous week, with a drill-down to the posts behind each topic. |
 | Phone | Usable from the iPhone without public hosting (Tailscale, and the Hub app's synced copy). |

@@ -21,6 +21,7 @@ import { videoPage, HOURS as VIDEO_HOURS, type VideoQuery } from './videos.ts'
 import { groupedNotifications, unreadCounts, markSeen, profilesFor, recentChats, searchPeople, sendPostViaChat } from './notifs.ts'
 import { syncState, syncDay } from './sync.ts'
 import { profileSnapshot } from './snapshot.ts'
+import { similarFilter } from './similar.ts'
 import { MUTED_SQL, anyMuted, postViewMuted, listMuted, addMuted, removeMuted } from './muted.ts'
 import { listDrafts, getDraft, saveDraft, deleteDraft, dismissReplaced, startPosting, finishPosting, place, scheduleDraft, dueDrafts, failScheduled } from './drafts.ts'
 
@@ -137,6 +138,8 @@ type FeedRow = {
   reply_root: string | null
   kws?: string | null
   verdicts?: Verdict[]
+  dupKey?: string
+  similar?: string[] // authors of near-duplicates folded into this post
 }
 
 // Hydrates stored rows into feed items: the post, its reply context, and both accounts' state
@@ -176,6 +179,8 @@ async function buildItems(rows: FeedRow[], limit: number) {
       followedBy: followedBy.get(r.author_did) ?? [],
       keywords: r.kws ? r.kws.split(',').map(Number) : undefined,
       verdicts: r.verdicts,
+      dupKey: r.dupKey,
+      similar: r.similar?.length ? similarAuthors(r.similar) : undefined,
       sortAt: r.sort_at,
     })
     if (items.length >= limit) break
@@ -185,6 +190,16 @@ async function buildItems(rows: FeedRow[], limit: number) {
   const last = items.at(-1)
   const cursor = items.length >= limit && last ? last.sortAt : rows.length > limit ? rows.at(-1)!.sort_at : null
   return { items, cursor }
+}
+
+// Handles for the authors of folded near-duplicates (one entry per post, so an account can repeat)
+function similarAuthors(dids: string[]) {
+  const unique = [...new Set(dids)]
+  const rows = db
+    .prepare(`SELECT did, handle FROM profiles WHERE did IN (${unique.map(() => '?').join(',')})`)
+    .all(...unique) as { did: string; handle: string | null }[]
+  const handles = new Map(rows.map((r) => [r.did, r.handle]))
+  return { count: dids.length, handles: unique.map((d) => handles.get(d) ?? d) }
 }
 
 const MAX_IMAGES = 4
@@ -669,6 +684,8 @@ const routes: Record<string, Handler> = {
     let before = Number(q.get('before')) || Infinity
     let scanned = 0
     let exhausted = false
+    // Near-duplicates (the same text and link card from several accounts) show once, on the newest
+    const keep = similarFilter()
     // Read newest-first in batches, judging each post, until there's a page's worth
     while (picked.length < limit + 10 && scanned < MAX_SCAN) {
       const { where, params } = keywordFilter(q)
@@ -686,7 +703,9 @@ const routes: Record<string, Handler> = {
       for (const row of batch) {
         const { verdicts, kept } = judgeRow(row)
         if (kept.length > 0 === !wantHidden) {
-          picked.push({ ...row, kws: wantHidden ? row.kws : kept.join(','), verdicts })
+          const first = keep(row)
+          if (!first) continue
+          picked.push({ ...first, kws: wantHidden ? row.kws : kept.join(','), verdicts })
           if (picked.length >= limit + 10) break
         }
       }
@@ -715,7 +734,8 @@ const routes: Record<string, Handler> = {
       )
       .all(...params) as { uri: string; author_did: string; record: string | null; kws: string | null }[]
     const wantHidden = q.get('show') === 'filtered'
-    return { count: rows.filter((r) => judgeRow(r).kept.length > 0 === !wantHidden).length }
+    const keep = similarFilter()
+    return { count: rows.filter((r) => judgeRow(r).kept.length > 0 === !wantHidden && keep(r)).length }
   },
 
   // ---------- videos ----------
