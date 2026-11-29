@@ -188,6 +188,7 @@ The tab shows one account at a time, following whichever account you're acting a
 - Bluesky search syntax works too: `lang:en`, `-word` to exclude, `from:handle`.
 - Click a keyword to show only its posts. ❚❚ pauses it, ✕ removes it, and 📡 controls whether it's in your custom Bluesky feed.
 - **Hide people I follow** shows only accounts you don't follow yet.
+- When several accounts post the same text and link card (often spam, each linking a different site), it shows once, the newest, with “+2 similar posts from @a, @b” under the keyword. Short posts with no link card are never folded together.
 - Very common words are capped at the newest 2,000 matches per check (shown as "2,000+").
 
 Click **Your keywords and groups** under the box to fold the list away and bring the posts up; while it's folded, the heading says which keyword or group you're viewing.

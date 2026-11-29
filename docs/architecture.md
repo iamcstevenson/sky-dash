@@ -28,6 +28,7 @@ Each account's PDS ────────┘                │
 | `api.ts` | All `/api/*` routes the page uses. |
 | `videos.ts` | Videos tab. People I follow: stored posts with a video embed (`video_kind()` SQL function), searched locally. Everyone: `app.bsky.feed.searchPostsV2` with `hasVideo` (its lexicon is added at runtime, as the installed `@atproto/api` predates it; called through the signed-in agent with an `atproto-proxy` header to the AppView). That endpoint refuses `since` without a query, so the word-less view cuts off by time itself. Word cloud from Trending's `extract()`, name-like terms only, adult-labeled posts dropped; Everyone's is cached 5 minutes. |
 | `keywords.ts`, `rules.ts`, `groups.ts` | Keyword search every 2 minutes (multi-word text quoted as a phrase), per-keyword context rules, keyword groups as saved sets. |
+| `similar.ts` | Near-duplicate keyword matches: a key from a post's words and link card title, ignoring links, case and punctuation. |
 | `follows.ts`, `notifications.ts` | Follow stats and follow-graph actions; interaction history from notifications. |
 | `lists.ts` | Curated lists: list, create, rename, delete, copy, members, list feeds, and which of your lists each account is on (read from the accounts' own records). |
 | `analyze.ts` | Another account's follows, or a group of up to 10 accounts' together, with 14-day stats read from the public AppView and kept 24 hours in `ext_analyses` / `ext_stats` / `ext_groups`. An account read by one analysis is reused by others within the day (decisions #23, #24). |
