@@ -414,6 +414,7 @@ VIEWS.trending = {
 const view = () => VIEWS[state.view]
 
 let loadSeq = 0
+const FEED_MARGIN = 800 // px below the screen at which the next page starts loading
 async function loadFeed(reset = false) {
   if (!reset && (state.loading || state.done)) return
   // A reset (tab or filter change) supersedes any page still loading; its result is dropped
@@ -428,6 +429,7 @@ async function loadFeed(reset = false) {
     $('#newBanner').hidden = true
   }
   end.textContent = state.view === 'videos' ? 'Finding videos…' : 'Loading…'
+  let more = false
   try {
     const v = view()
     const q = v.query()
@@ -453,16 +455,24 @@ async function loadFeed(reset = false) {
       end.innerHTML = `${data.scanned ? `Looked through ${data.scanned.toLocaleString()} more posts without a video. ` : ''}<button type="button" class="link-btn" id="feedMore">Keep looking</button>`
       $('#feedMore').onclick = () => loadFeed()
     }
+    // A short page can leave the end of the feed on screen: the observer below only fires when it
+    // comes into view, so read on now rather than wait for a scroll that can't happen
+    more = !state.done && data.items.length > 0
   } catch (err) {
     if (seq === loadSeq) end.textContent = `Couldn't load posts: ${err.message}`
   } finally {
     if (seq === loadSeq) state.loading = false
   }
+  if (more && seq === loadSeq && feedEndNear()) loadFeed()
 }
 
+function feedEndNear() {
+  const end = $('#feedEnd')
+  return !end.hidden && end.getBoundingClientRect().top < window.innerHeight + FEED_MARGIN
+}
 new IntersectionObserver((entries) => {
   if (entries.some((e) => e.isIntersecting) && state.cursor) loadFeed()
-}, { rootMargin: '800px' }).observe($('#feedEnd'))
+}, { rootMargin: `${FEED_MARGIN}px` }).observe($('#feedEnd'))
 
 async function checkNew() {
   if (!state.newest || document.hidden || !view().count) return
