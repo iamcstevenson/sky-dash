@@ -151,7 +151,7 @@ The **Act as** buttons at the top choose which account likes, reposts, replies, 
 
 - **Like as…:** when more than one of your accounts follows the author, the ♥ opens a menu to pick which account likes it (or remove a like), showing which accounts already have.
 - **Double-action warning:** if your other account already liked or reposted a post, Skydash asks before doing it again.
-- **Profile cards:** hover over a name or avatar on any tab, or tap it on a phone, to see their bio, follower counts, your 14-day stats on them, and whether they follow you: **Follows you** with the accounts they follow, or **Doesn't follow you**. From the card you can **Unfollow** or **Follow** from either account (with Undo), **Mute**, see **Their posts**, or open them in Bluesky.
+- **Profile cards:** hover over a name or avatar on any tab, or tap it on a phone, to see their bio, follower counts, your 14-day stats on them, and whether they follow you: **Follows you** with the accounts they follow, or **Doesn't follow you**. From the card you can **Unfollow** or **Follow** from either account (with Undo), **Mute**, open **Their posts** in a side panel (for anyone, not only people you follow), or open them in Bluesky.
 - **Share:** the arrow opens the same menu as bsky.app: **Copy link to post**, **Send via chat** (pick a recent chat or search for someone, and add a message if you like), and **Embed post** on wide screens, with a System, Light or Dark option. Posts whose authors hide them from logged-out viewers only offer Send via chat, with a note explaining why.
 - **Videos** play in place when you click them; **⤢** opens a large viewer. Only one plays at a time.
 - **Video links** (YouTube, Dailymotion, Vimeo, Streamable, Twitch clips, TikTok) show as a full-width preview that plays in the post too; the caption under it opens the site. The site's player only loads when you press play, from your browser, so nothing reaches YouTube or the others until then. Reply context and previews keep the small link card.
@@ -248,7 +248,7 @@ One row for each account you follow:
 - **Interacted:** how many times they've liked, replied to, reposted, quoted or mentioned you, from your notification history. Collecting this doesn't mark anything as read.
 - **Followers** count.
 
-Click a column to sort. Quick filters can be combined: Quiet 14+ days, At most N posts + replies, Doesn't follow back, Never interacted, Mostly reposts, Muted. **Posts** opens that person's last 14 days.
+Click a column to sort. Quick filters can be combined: Quiet 14+ days, At most N posts + replies, Doesn't follow back, Never interacted, Mostly reposts, Muted. **Posts** opens the same side panel as Discover's **Their posts**: their profile, a snapshot and their recent posts, which you can act on right there; **←** / **→** step through the table rows on screen. For accounts you follow, **In Following ›** in the panel still shows their last 14 days in your feed. Rows in another account's follows have a **Posts** button too.
 
 Select rows to act on them. Each action shows who's affected and from which account, and waits for you to confirm:
 

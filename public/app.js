@@ -1646,18 +1646,30 @@ async function discoverAction(b) {
   }
 }
 
-// ---------- profile side panel (Discover's "Their posts") ----------
+// ---------- profile side panel ("Their posts") ----------
 // A snapshot of someone from their last 100 posts, plus their recent posts, without leaving your place.
-// ← / → step through the Discover list; Esc closes.
+// Opened from Discover, the Follows table or anyone's hover card. ← / → step through the Discover list or
+// the Follows table rows on screen; Esc closes.
 
 const sp = { did: null, list: [], replies: false, shown: 5, snap: null, profile: null }
 
+// The rows ← / → step through, and the row to highlight, for the tab on screen
+const PANEL_ROWS = { discover: '#discoverView .dv-row[data-did]', follows: '#fvBody tr[data-did]' }
+
+function panelRow(did) {
+  const sel = PANEL_ROWS[state.view]
+  return sel ? document.querySelector(sel.replace('[data-did]', `[data-did="${CSS.escape(did)}"]`)) : null
+}
+
 function panelList() {
-  return [...new Set([...document.querySelectorAll('#discoverView [data-dv="posts"]')].map((b) => b.dataset.did))]
+  if (state.view === 'discover') return [...new Set([...document.querySelectorAll('#discoverView [data-dv="posts"]')].map((b) => b.dataset.did))]
+  if (state.view === 'follows') return [...document.querySelectorAll(PANEL_ROWS.follows)].map((r) => r.dataset.did)
+  return []
 }
 
 function openProfilePanel(did) {
-  sp.list = state.view === 'discover' ? panelList() : []
+  sp.list = panelList()
+  if (!sp.list.includes(did)) sp.list = [] // opened from a hover card on something that isn't a row
   showPanelFor(did)
 }
 
@@ -1668,8 +1680,8 @@ function showPanelFor(did) {
   sp.profile = null
   $('#profilePanel').hidden = false
   document.body.classList.add('panel-open')
-  document.querySelectorAll('.dv-row.dv-current').forEach((r) => r.classList.remove('dv-current'))
-  const row = document.querySelector(`#discoverView .dv-row[data-did="${CSS.escape(did)}"]`)
+  document.querySelectorAll('.dv-current').forEach((r) => r.classList.remove('dv-current'))
+  const row = panelRow(did)
   row?.classList.add('dv-current')
   row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   const i = sp.list.indexOf(did)
@@ -1807,7 +1819,7 @@ function closePanel() {
   $('#profilePanel').hidden = true
   document.body.classList.remove('panel-open')
   sp.did = null
-  document.querySelectorAll('.dv-row.dv-current').forEach((r) => r.classList.remove('dv-current'))
+  document.querySelectorAll('.dv-current').forEach((r) => r.classList.remove('dv-current'))
 }
 
 $('#spPrev').addEventListener('click', () => panelStep(-1))
@@ -2352,9 +2364,10 @@ function renderFollows() {
         ${r.followedBy.includes(state.actAs)
           ? `<span class="dim row-following">Following</span>`
           : `<button data-row="follow" class="good" title="Follow as ${esc(acctName(state.actAs))}">Follow</button>`}
+        <button data-row="panel" title="Their recent posts and a snapshot, in a side panel">Posts</button>
         <button data-row="lists" title="Add to or remove from your lists">+ List</button>
         <a class="row-acts-link" href="https://bsky.app/profile/${esc(r.handle || r.did)}" target="_blank" rel="noopener" title="Open profile on bsky.app">↗</a>` : `
-        <button data-row="posts" title="See their posts from the last ${fv.days} days">Posts</button>
+        <button data-row="panel" title="Their recent posts and a snapshot, in a side panel">Posts</button>
         <button data-row="lists" title="Add to or remove from your lists">+ List</button>
         <a class="row-acts-link" href="https://bsky.app/profile/${esc(r.handle || r.did)}" target="_blank" rel="noopener" title="Open profile on bsky.app">↗</a>
         <button data-row="unfollow" class="bad" title="Unfollow">Unfollow</button>`}
@@ -2534,7 +2547,7 @@ $('#fvBody').addEventListener('click', (e) => {
     return
   }
   const act = e.target.closest('[data-row]')?.dataset.row
-  if (act === 'posts') showAuthor(did, row.handle)
+  if (act === 'panel') openProfilePanel(did)
   if (act === 'unfollow') openAction('unfollow', [did])
   if (act === 'lists') openListToggle(did)
   if (act === 'follow') quickFollow(did, e.target.closest('button'))
@@ -4331,7 +4344,7 @@ function renderProfileCard(p) {
     <div class="pc-stats">Last ${st.days} days: ${st.posts} posts · ${st.replies} replies · ${st.reposts} reposts · ${last}${st.interactions ? ` · interacted with you ${st.interactions}×` : ''}</div>
     <div class="pc-actions">
       ${buttons}${muteBtn}
-      ${following.length ? '<button class="pc-btn" data-pc="posts">Their posts</button>' : ''}
+      ${isSelf ? '' : '<button class="pc-btn" data-pc="posts">Their posts</button>'}
       ${isSelf ? '' : '<button class="pc-btn" data-pc="list">Add to list…</button>'}
       <a class="pc-btn" href="https://bsky.app/profile/${esc(p.handle || p.did)}" target="_blank" rel="noopener">Open in Bluesky ↗</a>
     </div>`
