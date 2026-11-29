@@ -40,6 +40,9 @@ Each account's PDS ────────┘                │
 | `lang.ts` | English detection. |
 | `public/` | The dashboard page: `index.html`, `app.js`, `style.css`. |
 
+
+**Tests:** `npm test` runs `tests/*.test.ts` with Node's built-in test runner, on a throwaway database (`DB_PATH` in a temp folder) and a simulated signed-in account, so nothing reaches Bluesky. So far they cover `videos.ts`: word matching, #tag searches, the word cloud and both scopes of `videoPage`.
+
 ## Data
 
 Everything lives in `data/skydash.db` (ignored by git). Main tables:

@@ -60,7 +60,7 @@ function wordRe(term: string) {
   const t = term.replace(/^#/, '')
   return new RegExp(`(^|[^\\p{L}\\p{N}_#])${tag ? '#' : '#?'}${escapeRe(t)}($|[^\\p{L}\\p{N}_])`, 'iu')
 }
-function matcher(query: string): Matcher | null {
+export function matcher(query: string): Matcher | null {
   const want: RegExp[] = []
   const not: RegExp[] = []
   for (const m of query.matchAll(/(-?)"([^"]+)"|(-?)(\S+)/g)) {
@@ -72,7 +72,7 @@ function matcher(query: string): Matcher | null {
   if (!want.length && !not.length) return null
   return (h) => want.every((re) => re.test(h)) && !not.some((re) => re.test(h))
 }
-function searchable(record: any): string {
+export function searchable(record: any): string {
   const parts = [record?.text ?? '']
   const e = record?.embed
   const ext = e?.external ?? e?.media?.external
@@ -89,7 +89,7 @@ function searchable(record: any): string {
 // the poster) or tagged like it are left out of Everyone and of every cloud.
 const ADULT_LABELS = new Set(['porn', 'sexual', 'nudity', 'graphic-media', 'gore'])
 const ADULT_TAG = /^(nsfw\w*|porn\w*|18\+?|18plus|xxx|onlyfans|spicysky|nsfwbsky|sinventory|lewd\w*|nude\w*|hentai|cum\w*|sex\w*|horny\w*|gay(porn|nsfw)\w*|furry(nsfw|porn)\w*|bdsm\w*|kink\w*|fetish\w*)$/i
-function isAdult(labels: any[] | undefined, record: any): boolean {
+export function isAdult(labels: any[] | undefined, record: any): boolean {
   if ((labels ?? []).some((l) => ADULT_LABELS.has(l?.val))) return true
   if ((record?.labels?.values ?? []).some((l: any) => ADULT_LABELS.has(l?.val))) return true
   const tags = [...(record?.tags ?? []), ...String(record?.text ?? '').matchAll(/#([\p{L}\p{N}_+]+)/gu)].map((t: any) => (typeof t === 'string' ? t : t[1]))
@@ -110,7 +110,7 @@ type CloudWord = { term: string; label: string; count: number }
 
 // Up to 20 words, phrases and #tags used by the most videos (at least 2). A word mostly used inside a
 // chosen phrase ("lebron" in "lebron james") gives way to the phrase.
-function cloudOf(records: { record: any; langs: string | null; labels?: any[] }[]): CloudWord[] {
+export function cloudOf(records: { record: any; langs: string | null; labels?: any[] }[]): CloudWord[] {
   const counts = new Map<string, number>()
   const named = new Map<string, number>() // uses of a word written like a name (capitalized mid-sentence, acronym)
   for (const r of records) {
@@ -136,6 +136,9 @@ function cloudOf(records: { record: any; langs: string | null; labels?: any[] }[
     if (t.startsWith('w:')) {
       const w = t.slice(2)
       if (picked.some(([p, pn]) => p.startsWith('p:') && p.slice(2).split(' ').includes(w) && pn >= n * 0.7)) continue
+      // The #tag sorts first when as many videos use both (it's shorter); it gives way to the word
+      const tag = picked.findIndex(([p]) => p === `#${w}`)
+      if (tag >= 0) picked.splice(tag, 1)
     }
     if (t.startsWith('p:')) {
       // A phrase replaces its words when it accounts for most of their uses
@@ -214,7 +217,7 @@ async function searchV2(account: Account, params: Record<string, unknown>) {
 
 // A search that's only #tags counts as no search words to Bluesky, which then refuses a start time.
 // Sending the tags as words plus a hashtag filter finds the same posts and takes a time range.
-function queryParams(q: string): Record<string, unknown> {
+export function queryParams(q: string): Record<string, unknown> {
   const tokens = q.split(/\s+/).filter(Boolean)
   if (tokens.length && tokens.every((t) => /^#[\p{L}\p{N}_]+$/u.test(t))) {
     const tags = tokens.map((t) => t.slice(1))
@@ -331,7 +334,8 @@ export async function videoPage(v: VideoQuery) {
   // Cloud for the first page: the newest 500 videos in this time range, whatever the search words
   let cloud: CloudWord[] | undefined
   if (!v.before) {
-    const { query: _q, since: _s, cursor: _c, ...base } = params
+    // (hashtags too: a #tag search's cloud is the whole view's, and its cached copy is shared)
+    const { query: _q, hashtags: _h, since: _s, cursor: _c, ...base } = params
     cloud = await everyoneCloud(account, { ...base, sort: 'recent' }, sinceMs).catch(() => undefined)
   }
 

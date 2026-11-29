@@ -3,6 +3,7 @@
 ## November 2026
 
 - **Running on a server:** the README now covers setting Skydash up on a Linux server (systemd, Tailscale, self-update and encrypted backups) and moving to one from a Mac.
+- **Videos:** a #tag and the same word no longer both show in the cloud; feeds keep loading when a short page leaves the end of the list on screen; `npm test` runs the first tests (Videos matching, #tag searches and the cloud).
 - **Videos fixes:** opens on Posts only; clicking a #tag word on Everyone no longer fails ("Invalid request"); pages no longer come up empty with **Keep looking** when hidden posts (adult, blocked, muted) fill a page; swear words kept out of the cloud; the cloud stays put while a word is picked.
 - **Videos tab reworked:** opens on the newest videos from people you follow (or **Everyone** on Bluesky, using Bluesky's video-only search), with a cloud of up to 20 words to filter by. Adult-labeled posts are left out of Everyone.
 - **Following opens on Posts only.**
