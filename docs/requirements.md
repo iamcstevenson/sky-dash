@@ -35,7 +35,7 @@ Christian, on his own private server (originally his Mac), used from his Mac and
 - Custom Bluesky feed of the keyword matches, for the official app.
 - Images, video, alt text and drafts when posting. Drafts are shared with the Hub app.
 - English-only filter.
-- Background service on macOS.
+- Background service on macOS, or on a Linux server with systemd.
 
 ## Cloud hosting (November 2026)
 
@@ -56,7 +56,7 @@ Skydash runs on Christian's Mac with its code and database on an external drive 
 
 ### Nice to have
 
-- Deploy on push to `main` with GitHub Actions.
+- Deploy on push to `main`. Met by the server pulling `main` every 5 minutes instead of GitHub Actions (decision #18).
 - Monitoring alerts for disk space and the service being down.
 - Room on the same server for future always-on projects.
 

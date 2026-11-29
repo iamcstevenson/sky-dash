@@ -65,9 +65,9 @@ Everything lives in `data/skydash.db` (ignored by git). Main tables:
 | Bluesky video service | Video uploads. | Daily upload limits and email verification per account. |
 | Tailscale (optional) | Private phone access; Funnel for the public feed. | Third-party account needed. |
 
-## Hosting (November 2026)
+## Hosting (current since November 2026)
 
-Skydash moves from the Mac to one small DigitalOcean server ("droplet"). The code doesn't change: the same process runs under systemd instead of launchd. See decisions #15–#18, the requirements' Cloud hosting section, and issues #14–#19 for the steps.
+Skydash runs on one small DigitalOcean server ("droplet"), not the Mac. The code didn't change: the same process runs under systemd instead of launchd. The Mac's LaunchAgent is retired; the launchd setup stays in the README for anyone running it locally. See decisions #15–#20, the requirements' Cloud hosting section, issues #14–#18 for the steps, and the README's "Running on a server" for setting one up.
 
 ```
                     DigitalOcean droplet (Ubuntu 24.04, 1 GB, NYC3)  
@@ -97,7 +97,7 @@ Bluesky services ◄──┤ skydash.service (Node LTS, user "skydash")    │
 | Private access | `tailscale serve` publishes the dashboard on the tailnet only. SSH uses a dedicated key (`~/.ssh/skydash_ed25519` on the Mac) and works only over Tailscale. Its Tailscale key expiry must be off (admin console → Machines → skydash → Disable key expiry), or it drops off the tailnet after 180 days. |
 | Public access | None, apart from `tailscale funnel` for the custom feed. The DigitalOcean Cloud Firewall `skydash-fw` has no inbound rules, so it drops all public traffic, and `ufw` on the droplet allows only the `tailscale0` interface and Tailscale's UDP port. Tailscale connects outbound, so it needs no open ports. |
 | Backups | DigitalOcean weekly backups of the whole droplet. Every night at about 10:30 UTC, `skydash-backup.timer` runs `deploy/backup.sh`. It copies the database with `sqlite3 .backup`, checks the copy, packs it with `drafts/`, and uploads it with `rclone` through the encrypted remote `skydash-crypt` (file contents and names) to the private R2 bucket `skydash-backups`, keeping 14 days. The database holds sign-in sessions, so it is never uploaded unencrypted. The `r2` remote uses an R2 token limited to that bucket. The encryption password and salt are in `/root/skydash-secrets/` and in Christian's password manager; without them the backups can't be read. `deploy/restore.sh` downloads the newest backup (or a named one) into a root-only folder and checks it, without touching the live database. Its header lists the steps to put a restore live. Tested November 2026 (#16). |
-| Updates | Ubuntu unattended security upgrades. Deploy with `ssh skydash /opt/skydash/deploy/deploy.sh`: it pulls `main`, runs `npm ci`, updates the units if they changed, restarts and shows the log if the start fails. GitHub Actions can run it later (#19). |
+| System updates | Ubuntu unattended security upgrades. A deploy can also be run by hand with `ssh skydash /opt/skydash/deploy/deploy.sh`: it pulls `main`, runs `npm ci`, updates the units if they changed, restarts and shows the log if the start fails. The 5-minute self-update replaced the planned GitHub Actions deploy (#19), so no Tailscale key is stored in GitHub. |
 | Monitoring | DigitalOcean's free monitoring with email alerts for disk over 80% and memory over 90% for 10 minutes; systemd restarts the process if it stops. The alerts name the droplet by ID, so a rebuilt server needs them pointed at it (`doctl monitoring alert update`). |
 
 **Moving the data (done November 19, 2026, #17):** the Mac's LaunchAgent was stopped (`launchctl bootout`), the database copied with `sqlite3 .backup` (which folds in the WAL) and packed with `drafts/`, then unpacked into `/var/lib/skydash` and given to user `skydash`. The live stream resumed from the Mac's saved cursor, so nothing was missed. To roll back, stop the service and start the Mac's LaunchAgent again; its data on Lacie is as it was at the cutover.

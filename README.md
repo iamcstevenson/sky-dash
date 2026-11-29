@@ -1,6 +1,6 @@
 # Skydash
 
-A free, self-hosted dashboard for one to four Bluesky accounts. It runs on your own computer, and your data stays there.
+A free, self-hosted dashboard for one to four Bluesky accounts. It runs on your own computer or your own small private server, and your data stays there.
 
 **What it does**
 
@@ -16,7 +16,7 @@ A free, self-hosted dashboard for one to four Bluesky accounts. It runs on your 
 
 See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
-Developed and run on macOS. It should work anywhere Node.js runs, but only macOS has been tried, and the background service below is macOS only.
+Developed on macOS and run on an Ubuntu server. It should work anywhere Node.js runs. There are two ways to keep it running: a [background service on a Mac](#run-it-in-the-background-macos), or [a Linux server](#running-on-a-server) that collects around the clock without your computer on.
 
 ## Setup
 
@@ -46,9 +46,9 @@ The first start reads the last 14 days of posts from everyone you follow, which 
 
 ## Privacy and security
 
-- **Your data stays on your computer.** Posts, stats and sign-in sessions are stored in `data/skydash.db`. Skydash only talks to Bluesky's own services, and there's no analytics or outside server. The one exception is a video link you press play on: your browser then loads that site's player (YouTube, Dailymotion and so on).
+- **Your data stays on your machine** (your computer or your server). Posts, stats and sign-in sessions are stored in `data/skydash.db` (on a server, `/var/lib/skydash/skydash.db`). Skydash only talks to Bluesky's own services, and there's no analytics or outside server. The one exception is a video link you press play on: your browser then loads that site's player (YouTube, Dailymotion and so on).
 - **App passwords are stored unencrypted** in `.env` (or, for accounts added in the dashboard, in the database), and sign-in sessions in the database. Keep both private; `.gitignore` keeps them out of git. You can revoke an app password in Bluesky at any time.
-- **The dashboard has no login, and anyone who can reach it can post as you.** It only listens on your own computer (`127.0.0.1`) and refuses requests addressed to any other host name. Don't put it on the public internet. For phone access, use the private Tailscale setup below.
+- **The dashboard has no login, and anyone who can reach it can post as you.** It only listens on its own machine (`127.0.0.1`) and refuses requests addressed to any other host name. Don't put it on the public internet. For phone access, use the private Tailscale setup below.
 - **The optional custom feed is public** by design, on its own port, and can't reach the dashboard.
 
 ## Run it in the background (macOS)
@@ -80,6 +80,68 @@ launchctl bootout gui/$(id -u)/com.skydash.dashboard
 ```
 
 To remove it completely, run the stop command, then delete `~/Library/LaunchAgents/com.skydash.dashboard.plist`.
+
+## Running on a server
+
+A Mac only collects posts while it's awake. To keep Skydash collecting all the time, run it on a small Linux server of your own (1 GB of memory is enough; it uses about 100 MB). The scripts in `deploy/` set up Ubuntu 24.04 with systemd, keep it private with Tailscale, update it from GitHub and back it up every night. Nothing in Skydash itself changes.
+
+**Set it up.** On a fresh Ubuntu 24.04 server, as root:
+
+```bash
+git clone https://github.com/iamcstevenson/sky-dash.git /tmp/sky-dash
+REPO=https://github.com/<you>/sky-dash.git /tmp/sky-dash/deploy/setup.sh
+```
+
+Leave `REPO` out to follow this repository; set it to your own fork to control what the server runs. `setup.sh` installs Node 24, sqlite3 and rclone, creates a `skydash` user, checks the code out to `/opt/skydash`, and installs these systemd units:
+
+| Unit | Job |
+| --- | --- |
+| `skydash.service` | Runs the dashboard as `skydash`, starts at boot and restarts within 10 seconds if it stops. Its database is `/var/lib/skydash/skydash.db`. |
+| `skydash-update.timer` | Every 5 minutes, checks GitHub's `main` and, when there's something new, runs `deploy/deploy.sh` (pull, `npm ci`, restart). A merged change is live within about 5 minutes. |
+| `skydash-backup.timer` | Every night, runs `deploy/backup.sh`: a checked copy of the database and drafts, uploaded encrypted with rclone, keeping 14 days. |
+
+Then create `/opt/skydash/.env` from `.env.example` (owner `skydash`, mode 600), add these two lines, and start it:
+
+```bash
+DB_PATH=/var/lib/skydash/skydash.db
+ALLOWED_HOSTS=<server's Tailscale name>.ts.net
+```
+
+```bash
+systemctl start skydash
+journalctl -u skydash -f    # its log
+```
+
+You can also leave the accounts out of `.env` and add them in the dashboard (⚙ → Accounts).
+
+**Keep it private.** Skydash still listens only on `127.0.0.1`, and anyone who can reach it can post as you, so don't open any port for it. Install [Tailscale](https://tailscale.com) on the server, then:
+
+```bash
+tailscale up
+tailscale serve --bg 4747
+```
+
+The dashboard is then at `https://<server's Tailscale name>.ts.net` from your own devices only. In Tailscale's admin console, turn off key expiry for the server, or it drops off your tailnet after 180 days. With SSH also reached over Tailscale, the server's public firewall can block all incoming traffic (on DigitalOcean, a Cloud Firewall with no inbound rules; on the server, `ufw` allowing only `tailscale0`).
+
+**Backups.** `backup.sh` needs an rclone remote called `skydash-crypt` in `/root/.config/rclone/rclone.conf`: an [encrypted remote](https://rclone.org/crypt/) over any storage rclone supports (Cloudflare R2's free tier works). Keep the encryption password somewhere other than the server: the database holds your sign-in sessions, so it's only ever uploaded encrypted, and without the password the backups can't be read. `deploy/restore.sh` downloads the newest backup into a root-only folder and checks it without touching the live database; its header lists the steps to put it live.
+
+**Update by hand** (the timer normally does this): `/opt/skydash/deploy/deploy.sh` as root. If the new version fails to start, it prints the log and exits with an error.
+
+### Moving from a Mac to a server
+
+1. Set up the server as above, but don't start `skydash` yet.
+2. On the Mac, stop the background service: `launchctl bootout gui/$(id -u)/com.skydash.dashboard`
+3. Copy the database with `sqlite3 data/skydash.db ".backup /tmp/skydash.db"` (this folds in the WAL), and copy it and `data/drafts/` to `/var/lib/skydash/` on the server. Then `chown -R skydash:skydash /var/lib/skydash` and `systemctl start skydash`. It picks the live stream up from the Mac's saved position, so nothing is missed.
+4. Point anything that read the Mac's address (bookmarks, a phone, Hub Agent) at the server's Tailscale name.
+5. Once the server has run cleanly for a while, retire the Mac's copy:
+
+   ```bash
+   launchctl bootout gui/$(id -u)/com.skydash.dashboard 2>/dev/null
+   rm ~/Library/LaunchAgents/com.skydash.dashboard.plist
+   tailscale serve reset    # only if the Mac was serving the dashboard
+   ```
+
+   Keep the Mac's Skydash folder until you've seen a backup restore from the server; after that it's safe to archive or delete. Its `.env` holds app passwords, so delete rather than leave stray copies.
 
 ## Using it
 
@@ -238,7 +300,7 @@ Add your computer's Tailscale name to `.env`, for example `ALLOWED_HOSTS=my-mac.
 
 ## Troubleshooting
 
-- **The page won't load:** check that Skydash is running. If you use the background service, look in `~/Library/Logs/Skydash.log`.
+- **The page won't load:** check that Skydash is running. With the Mac background service, look in `~/Library/Logs/Skydash.log`; on a server, `systemctl status skydash` and `journalctl -u skydash -n 50`.
 - **"Sign-in problem" on the page:** for an account added in the dashboard, remove it under ⚙ → Accounts and add it again with a new app password; for one in `.env`, fix it there and restart.
 - **`EADDRINUSE` in the log:** the port is taken, usually by another copy of Skydash. Stop it first, or change `PORT` in `.env`.
 - **Send via chat says the password can't access messages:** create a new app password with direct messages allowed, and update `.env`.
