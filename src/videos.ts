@@ -209,7 +209,7 @@ function ensureLexicon(account: Account) {
   if (!lex.getDef(SEARCH_V2)) lex.add(SEARCH_V2_LEXICON)
 }
 
-async function searchV2(account: Account, params: Record<string, unknown>) {
+export async function searchV2(account: Account, params: Record<string, unknown>) {
   ensureLexicon(account)
   const res = await account.agent.call(SEARCH_V2, params, undefined, { headers: { 'atproto-proxy': APPVIEW } })
   return res.data as { posts: PostView[]; cursor?: string; hitsTotal?: number }

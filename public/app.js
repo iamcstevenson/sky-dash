@@ -448,6 +448,14 @@ VIEWS.trending = {
   done: () => `That's every post about this from the last ${hoursLabel(tr.hours)}.`,
   empty: () => 'No posts found.',
 }
+// Bluesky's post search, from the search box in the header
+VIEWS.search = {
+  feed: '/api/search/posts',
+  count: null,
+  query: () => new URLSearchParams({ q: srch.q, sort: srch.sort, type: state.type, ...(state.englishOnly ? { lang: 'en' } : {}) }),
+  done: () => `That's every post found for “${srch.q}”.`,
+  empty: () => `No posts found for “${srch.q}”.`,
+}
 const view = () => VIEWS[state.view]
 
 let loadSeq = 0
@@ -572,7 +580,7 @@ $('#filtersToggle').addEventListener('click', (e) => {
 
 function showView(name) {
   state.view = name
-  safeSet('view', name)
+  if (name !== 'search') safeSet('view', name) // a search isn't reopened after a reload
   state.type = state.typeByView[name] ?? 'all'
   document.querySelectorAll('.seg[data-filter="type"] button').forEach((b) => b.classList.toggle('on', b.dataset.value === state.type))
   if (name !== 'following') state.author = null
@@ -584,7 +592,9 @@ function showView(name) {
   const isNotifications = name === 'notifications'
   const isLists = name === 'lists'
   const isVideos = name === 'videos'
+  const isSearch = name === 'search'
   $('#videoPanel').hidden = !isVideos
+  $('#searchPanel').hidden = !isSearch
   $('#listsView').hidden = !isLists
   $('#notifView').hidden = !isNotifications
   $('#discoverView').hidden = !isDiscover
@@ -602,7 +612,7 @@ function showView(name) {
   $('#hideFollowedWrap').hidden = !isKeywords
   $('#showHiddenWrap').hidden = !isKeywords
   $('#videosOnlyWrap').hidden = !isKeywords
-  $('#whoFilter').hidden = isKeywords || isVideos || !!state.author || state.accounts.length < 2
+  $('#whoFilter').hidden = isKeywords || isVideos || isSearch || !!state.author || state.accounts.length < 2
   renderAuthorChip()
   if (isLists) {
     if (ls.current) setLsMode(ls.mode)
@@ -622,6 +632,7 @@ function showView(name) {
     renderVideoControls()
     if (!state.kw.list.length) loadKeywords().then(renderVideoControls).catch(() => {})
   }
+  if (isSearch) renderSearchPanel()
   loadFeed(true)
 }
 
@@ -648,6 +659,206 @@ document.querySelectorAll('.tab[data-tab]').forEach((t) => t.addEventListener('c
   if (t.dataset.tab !== 'trending' || state.view === 'trending') tr.topic = null
   showView(t.dataset.tab)
 }))
+
+// ---------- search box ----------
+// Like Bluesky's: as you type, the first row searches posts for the text and the rows under it are
+// matching accounts. Picking an account opens the "Their posts" side panel (← / → step through the
+// accounts found); Enter, or the first row, shows the posts. Arrow keys move, Esc closes, / focuses.
+
+const srch = { q: '', sort: 'top', back: 'following', people: [], seq: 0, active: 0, timer: null, typed: '' }
+
+function verifiedBadge(v) {
+  if (!v) return ''
+  const title = v === 'verifier' ? 'Trusted verifier' : 'Verified'
+  return `<svg class="verified ${v === 'verifier' ? 'verifier' : ''}" viewBox="0 0 24 24" role="img" aria-label="${title}"><title>${title}</title><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.2 3.2L17.5 8.5"/></svg>`
+}
+
+// No picture: an empty circle, as Bluesky shows, rather than a broken image
+function searchAvatar(p) {
+  return p.avatar ? `<img class="avatar" src="${esc(p.avatar)}" alt="" loading="lazy">` : '<span class="avatar" aria-hidden="true"></span>'
+}
+
+function searchMenuRows() {
+  return [...document.querySelectorAll('#searchMenu [data-search-row]')]
+}
+
+function renderSearchMenu() {
+  const menu = $('#searchMenu')
+  const q = srch.typed
+  if (!q) return closeSearchMenu()
+  menu.innerHTML = `<div class="search-row search-posts" role="option" data-search-row="posts" id="searchOpt0">
+      <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.5 16.5L21 21"/></svg>
+      <span class="search-q">${esc(q)}</span>
+    </div>` + srch.people.map((p, i) => `<div class="search-row" role="option" data-search-row="person" data-did="${esc(p.did)}" id="searchOpt${i + 1}">
+      ${searchAvatar(p)}
+      <span class="search-who"><span class="search-name"><b>${esc(p.displayName || p.handle)}</b>${verifiedBadge(p.verified)}</span><small>@${esc(p.handle)}</small></span>
+    </div>`).join('')
+  menu.hidden = false
+  $('#searchInput').setAttribute('aria-expanded', 'true')
+  setSearchActive(Math.min(srch.active, searchMenuRows().length - 1))
+}
+
+function setSearchActive(i) {
+  srch.active = i
+  searchMenuRows().forEach((r, j) => r.classList.toggle('on', j === i))
+  $('#searchInput').setAttribute('aria-activedescendant', i >= 0 ? `searchOpt${i}` : '')
+}
+
+function closeSearchMenu() {
+  $('#searchMenu').hidden = true
+  $('#searchMenu').innerHTML = ''
+  $('#searchInput').setAttribute('aria-expanded', 'false')
+  $('#searchInput').removeAttribute('aria-activedescendant')
+}
+
+async function findPeople(q) {
+  return api(`/api/search/people?slot=${state.actAs}&q=${encodeURIComponent(q)}`)
+}
+
+$('#searchInput').addEventListener('input', (e) => {
+  srch.typed = e.target.value.trim()
+  $('#searchClear').hidden = !e.target.value
+  srch.active = 0
+  clearTimeout(srch.timer)
+  const seq = ++srch.seq
+  if (!srch.typed) {
+    srch.people = []
+    return closeSearchMenu()
+  }
+  // Show the posts row straight away; accounts follow as Bluesky answers
+  srch.people = srch.people.filter((p) => matchesPerson(p, srch.typed))
+  renderSearchMenu()
+  srch.timer = setTimeout(async () => {
+    try {
+      const people = await findPeople(srch.typed)
+      if (seq !== srch.seq) return
+      srch.people = people
+      renderSearchMenu()
+    } catch (err) {
+      if (seq === srch.seq) toast(err.message)
+    }
+  }, 150)
+})
+
+// While the next answer is on its way, keep only accounts that still match what's typed
+function matchesPerson(p, q) {
+  const t = q.toLowerCase().replace(/^@/, '')
+  return (p.displayName ?? '').toLowerCase().includes(t) || p.handle.toLowerCase().includes(t)
+}
+
+$('#searchInput').addEventListener('focus', () => {
+  if (srch.typed) renderSearchMenu()
+})
+
+$('#searchInput').addEventListener('keydown', (e) => {
+  const rows = searchMenuRows()
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!rows.length) return
+    e.preventDefault()
+    const step = e.key === 'ArrowDown' ? 1 : -1
+    setSearchActive((srch.active + step + rows.length) % rows.length)
+    rows[srch.active]?.scrollIntoView({ block: 'nearest' })
+  } else if (e.key === 'Enter') {
+    e.preventDefault()
+    if (!srch.typed) return
+    pickSearchRow(rows[srch.active] ?? rows[0])
+  } else if (e.key === 'Escape') {
+    e.stopPropagation()
+    if (!$('#searchMenu').hidden) closeSearchMenu()
+    else e.target.blur()
+  }
+})
+
+$('#searchMenu').addEventListener('mousedown', (e) => e.preventDefault()) // keep focus in the box
+$('#searchMenu').addEventListener('mousemove', (e) => {
+  const row = e.target.closest('[data-search-row]')
+  if (row) setSearchActive(searchMenuRows().indexOf(row))
+})
+$('#searchMenu').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-search-row]')
+  if (row) pickSearchRow(row)
+})
+
+function pickSearchRow(row) {
+  if (!row) return
+  if (row.dataset.searchRow === 'person') {
+    closeSearchMenu()
+    $('#searchInput').blur()
+    return openProfilePanel(row.dataset.did, srch.people.map((p) => p.did))
+  }
+  closeSearchMenu()
+  $('#searchInput').blur()
+  searchPosts(srch.typed)
+}
+
+function searchPosts(q) {
+  if (state.view !== 'search') srch.back = state.view
+  srch.q = q
+  state.author = null
+  showView('search')
+  window.scrollTo({ top: 0 })
+}
+
+$('#searchClear').addEventListener('click', () => {
+  $('#searchInput').value = ''
+  srch.typed = ''
+  srch.people = []
+  ++srch.seq
+  $('#searchClear').hidden = true
+  closeSearchMenu()
+  $('#searchInput').focus()
+})
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#searchBox')) closeSearchMenu()
+})
+
+// "/" jumps to the search box, as on Bluesky and most sites
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return
+  e.preventDefault()
+  $('#searchInput').focus()
+  $('#searchInput').select()
+})
+
+// The results page: its title, Top / Latest, and the accounts that match (like Bluesky's People tab, in brief)
+async function renderSearchPanel() {
+  $('#searchTitle').textContent = `Posts matching “${srch.q}”`
+  $('#searchSort').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.value === srch.sort))
+  const box = $('#searchPeople')
+  const q = srch.q
+  box.hidden = true
+  try {
+    const people = await findPeople(q)
+    if (srch.q !== q || state.view !== 'search') return
+    box.dataset.dids = people.map((p) => p.did).join(',')
+    box.innerHTML = people.length
+      ? `<div class="dim search-people-title">People</div><div class="search-people-row">${people.slice(0, 8).map((p) => `<button type="button" class="search-person" data-did="${esc(p.did)}" title="@${esc(p.handle)}">
+          ${searchAvatar(p)}
+          <span class="search-name"><b>${esc(p.displayName || p.handle)}</b>${verifiedBadge(p.verified)}</span>
+          <small>@${esc(p.handle)}</small>
+        </button>`).join('')}</div>`
+      : ''
+    box.hidden = !people.length
+  } catch {}
+}
+$('#searchPeople').addEventListener('click', (e) => {
+  const b = e.target.closest('.search-person')
+  if (b) openProfilePanel(b.dataset.did, $('#searchPeople').dataset.dids.split(','))
+})
+$('#searchSort').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-value]')
+  if (!b || b.dataset.value === srch.sort) return
+  srch.sort = b.dataset.value
+  loadFeed(true)
+})
+$('#searchClose').addEventListener('click', () => {
+  $('#searchInput').value = ''
+  srch.typed = ''
+  $('#searchClear').hidden = true
+  showView(srch.back)
+})
 
 // ---------- keywords ----------
 
