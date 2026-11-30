@@ -27,6 +27,7 @@ Each account's PDS ────────┘                │
 | `hydrate.ts` | Turns stored post URIs into full post views, with each account's like/repost state. |
 | `api.ts` | All `/api/*` routes the page uses. |
 | `videos.ts` | Videos tab. People I follow: stored posts with a video embed (`video_kind()` SQL function), searched locally. Everyone: `app.bsky.feed.searchPostsV2` with `hasVideo` (its lexicon is added at runtime, as the installed `@atproto/api` predates it; called through the signed-in agent with an `atproto-proxy` header to the AppView). That endpoint refuses `since` without a query, so the word-less view cuts off by time itself. Word cloud from Trending's `extract()`, name-like terms only, adult-labeled posts dropped; Everyone's is cached 5 minutes. |
+| `search.ts` | The search box: people as you type (`app.bsky.actor.searchActorsTypeahead` as the acting account, blocked accounts dropped, Bluesky's verified state passed on) and post search (`searchPostsV2` from `videos.ts`, Top or Latest, all time, adult-labeled posts dropped), hydrated like any feed. |
 | `keywords.ts`, `rules.ts`, `groups.ts` | Keyword search every 2 minutes (multi-word text quoted as a phrase), per-keyword context rules, keyword groups as saved sets. |
 | `similar.ts` | Near-duplicate keyword matches: a key from a post's words and link card title, ignoring links, case and punctuation. |
 | `follows.ts`, `notifications.ts` | Follow stats and follow-graph actions; interaction history from notifications. |
@@ -42,7 +43,7 @@ Each account's PDS ────────┘                │
 | `public/` | The dashboard page: `index.html`, `app.js`, `style.css`. |
 
 
-**Tests:** `npm test` runs `tests/*.test.ts` with Node's built-in test runner, on a throwaway database (`DB_PATH` in a temp folder) and a simulated signed-in account, so nothing reaches Bluesky. So far they cover `videos.ts`: word matching, #tag searches, the word cloud and both scopes of `videoPage`.
+**Tests:** `npm test` runs `tests/*.test.ts` with Node's built-in test runner, on a throwaway database (`DB_PATH` in a temp folder) and a simulated signed-in account, so nothing reaches Bluesky. They cover `videos.ts` (word matching, #tag searches, the word cloud and both scopes of `videoPage`), near-duplicate keyword matches, and the search box's people and post search.
 
 ## Data
 

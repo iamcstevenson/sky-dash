@@ -21,6 +21,7 @@ import { videoPage, HOURS as VIDEO_HOURS, type VideoQuery } from './videos.ts'
 import { groupedNotifications, unreadCounts, markSeen, profilesFor, recentChats, searchPeople, sendPostViaChat } from './notifs.ts'
 import { syncState, syncDay } from './sync.ts'
 import { profileSnapshot } from './snapshot.ts'
+import { searchPeople as searchAnyone, postSearchPage } from './search.ts'
 import { similarFilter } from './similar.ts'
 import { MUTED_SQL, anyMuted, postViewMuted, listMuted, addMuted, removeMuted } from './muted.ts'
 import { listDrafts, getDraft, saveDraft, deleteDraft, dismissReplaced, startPosting, finishPosting, place, scheduleDraft, dueDrafts, failScheduled } from './drafts.ts'
@@ -742,6 +743,33 @@ const routes: Record<string, Handler> = {
 
   // Videos tab: the newest videos from people you follow (scope=following) or everyone, optionally
   // searched (q). The first page of an unsearched view carries the word cloud. before = next page cursor.
+  // ---------- search box ----------
+
+  // Accounts for the search box as you type, as the acting account sees them
+  'GET /api/search/people': async (q) => searchAnyone(q.get('slot'), String(q.get('q') ?? '').slice(0, 100)),
+  // Bluesky's post search, as a feed (Top or Latest)
+  'GET /api/search/posts': async (q) => {
+    const ask = {
+      q: String(q.get('q') ?? '').trim().slice(0, 300),
+      sort: q.get('sort') === 'top' ? ('top' as const) : ('latest' as const),
+      type: q.get('type') ?? 'all',
+      english: q.get('lang') === 'en',
+      before: q.get('before') || undefined,
+      limit: 30,
+    }
+    const out = await postSearchPage(ask)
+    const items = (await buildItems(out.rows, Math.max(out.rows.length, 1))).items
+    // Posts can drop out after Bluesky returns them (muted, blocked, deleted); read on rather than show a thin page
+    let cursor = out.cursor
+    for (let round = 0; items.length < 10 && cursor && round < 2; round++) {
+      const next = await postSearchPage({ ...ask, before: cursor }).catch(() => null)
+      if (!next) break
+      items.push(...(await buildItems(next.rows, Math.max(next.rows.length, 1))).items)
+      cursor = next.cursor
+    }
+    return { items, cursor, total: out.total }
+  },
+
   'GET /api/videos': async (q) => {
     const hours = Number(q.get('hours'))
     const ask: VideoQuery = {

@@ -14,6 +14,13 @@
 <body>
   <header class="top">
     <div class="brand">Skydash</div>
+    <div class="search-box" id="searchBox">
+      <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.5 16.5L21 21"/></svg>
+      <input id="searchInput" type="text" placeholder="Search" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false"
+        role="combobox" aria-label="Search posts and people" aria-autocomplete="list" aria-controls="searchMenu" aria-expanded="false" title="Search posts and people (/)">
+      <button type="button" class="search-clear" id="searchClear" aria-label="Clear search" hidden>✕</button>
+      <div class="search-menu" id="searchMenu" role="listbox" aria-label="Search suggestions" hidden></div>
+    </div>
     <div class="act-as" id="actAs" role="radiogroup" aria-label="Act as account"></div>
     <div class="status" id="status" title="Collector status"></div>
     <button class="theme-btn" id="accountsBtn" type="button" title="Accounts" aria-label="Accounts">⚙</button>
@@ -97,6 +104,20 @@
         <div id="vdChips" class="vd-chips"></div>
         <div class="kw-help vd-help">Click a word above to see only videos using it; click it again for all. Search for anything with the box: <code>"exact phrase"</code>, <code>-word</code>, <code>#tag</code>. <b>Everyone</b> searches all of Bluesky (Latest or Top); <b>People I follow</b> searches the posts Skydash keeps from everyone your accounts follow.</div>
       </details>
+    </section>
+
+    <section id="searchPanel" class="search-panel" hidden>
+      <div class="search-head">
+        <h2 id="searchTitle"></h2>
+        <button type="button" class="icon-btn" id="searchClose" aria-label="Close search" title="Close search">✕</button>
+      </div>
+      <div class="trend-controls">
+        <div class="seg" id="searchSort" aria-label="Order">
+          <button data-value="top" class="on">Top</button>
+          <button data-value="latest">Latest</button>
+        </div>
+      </div>
+      <div id="searchPeople" class="search-people" hidden></div>
     </section>
 
     <section id="trendPanel" class="trend-panel" hidden>
