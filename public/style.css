@@ -76,7 +76,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
-.brand { font-weight: 700; font-size: 17px; }
+.brand { font-weight: 700; font-size: 17px; border: 0; background: none; padding: 0; }
 .act-as { display: flex; gap: 6px; margin-left: auto; align-items: center; }
 .act-as { min-width: 0; max-width: 100%; }
 .act-as button { min-width: 0; }
