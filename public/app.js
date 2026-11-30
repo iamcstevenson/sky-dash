@@ -534,6 +534,15 @@ async function checkNew() {
     b.textContent = `Show ${count} new post${count === 1 ? '' : 's'}`
   } catch {}
 }
+// The Skydash name in the header goes back to the top of whatever tab is showing,
+// including any scrolled box inside it, without changing tab
+$('#brandBtn').addEventListener('click', () => {
+  for (const el of document.querySelectorAll('main *')) {
+    if (el.scrollTop > 0 && el.offsetParent !== null) el.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+})
+
 $('#newBanner').addEventListener('click', () => {
   loadFeed(true)
   window.scrollTo({ top: 0, behavior: 'smooth' })
