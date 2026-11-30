@@ -2,6 +2,7 @@
 
 ## November 2026
 
+- **Your own profiles:** ⚙ → **Profile** next to each of your accounts opens the side panel for it (← → step between your accounts); the hover card on your own name offers **Your posts**.
 - **Keywords show repeated posts once:** when several accounts post the same text and link card (often spam linking different sites), the newest shows with “+N similar posts from …” naming the others.
 - **Running on a server:** the README now covers setting Skydash up on a Linux server (systemd, Tailscale, self-update and encrypted backups) and moving to one from a Mac.
 - **Videos:** a #tag and the same word no longer both show in the cloud; feeds keep loading when a short page leaves the end of the list on screen; `npm test` runs the first tests (Videos matching, #tag searches and the cloud).
