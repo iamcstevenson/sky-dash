@@ -92,3 +92,6 @@ Skydash's muted words and each account's Bluesky muted words are kept as one lis
 
 ### "Their posts" panel from the Follows tab and every hover card (November 2026)
 The side panel was only reachable from Discover, and the hover card only offered "Their posts" for accounts you follow, so browsing another account's follows had no way to see someone's posts without leaving. The hover card now shows **Their posts** for anyone but yourself, and every Follows table row (yours and another account's) has a **Posts** button that opens the panel, with ← → stepping through the rows on screen. The old per-row jump to the Following tab moved inside the panel (**In Following ›**), so it's one click further away but no longer loses your place.
+
+### Your own accounts open in the same panel (November 2026)
+There was no way to see your own profiles in Skydash: the hover card hid Their posts on yourself and the panel had no entry point for your accounts. ⚙ Accounts now has **Profile** next to each signed-in account, opening the side panel with ← → stepping between your accounts, and the hover card on your own name offers **Your posts**. In the panel your own account shows "This is you" with no Follow / Audition / Not interested. A separate "Me" tab was considered and left out: the panel already shows everything a profile page would, and ⚙ is where your accounts are listed.

@@ -1648,7 +1648,8 @@ async function discoverAction(b) {
 
 // ---------- profile side panel ("Their posts") ----------
 // A snapshot of someone from their last 100 posts, plus their recent posts, without leaving your place.
-// Opened from Discover, the Follows table or anyone's hover card. ← / → step through the Discover list or
+// Opened from Discover, the Follows table, anyone's hover card (yours included) or ⚙ Accounts, where
+// ← / → step through your own accounts. ← / → step through the Discover list or
 // the Follows table rows on screen; Esc closes.
 
 const sp = { did: null, list: [], replies: false, shown: 5, snap: null, profile: null }
@@ -1667,8 +1668,9 @@ function panelList() {
   return []
 }
 
-function openProfilePanel(did) {
-  sp.list = panelList()
+// list: the people ← / → step through; by default the rows on screen
+function openProfilePanel(did, list = panelList()) {
+  sp.list = list
   if (!sp.list.includes(did)) sp.list = [] // opened from a hover card on something that isn't a row
   showPanelFor(did)
 }
@@ -1710,17 +1712,18 @@ async function renderPanel(fresh = false) {
 
 function panelHeader(p) {
   const rel = p.relationship ?? {}
-  const following = state.accounts.filter((a) => rel[a.slot]?.following)
-  const follows = state.accounts.map((a) => rel[a.slot]?.following
+  const me = state.accounts.find((a) => a.did === p.did)
+  const following = me ? [] : state.accounts.filter((a) => rel[a.slot]?.following)
+  const follows = me ? '' : state.accounts.map((a) => rel[a.slot]?.following
     ? followPill(p.did, a.slot, true, 'following')
     : `<button class="pc-btn follow" data-dv="follow" data-slot="${a.slot}" data-did="${esc(p.did)}">${badge(a.slot)} Follow</button>`).join('')
-  const inDiscover = !!document.querySelector(`#discoverView .dv-row[data-did="${CSS.escape(p.did)}"]`)
+  const inDiscover = !me && !!document.querySelector(`#discoverView .dv-row[data-did="${CSS.escape(p.did)}"]`)
   const auditioning = !!document.querySelector(`#dvAuditions .dv-row[data-did="${CSS.escape(p.did)}"]`)
-  const followsYou = state.accounts.filter((a) => rel[a.slot]?.followedBy)
+  const followsYou = me ? [] : state.accounts.filter((a) => rel[a.slot]?.followedBy)
   return `<div class="sp-head">
       <img class="pc-avatar" src="${esc(p.avatar ?? '')}" alt="">
       <div><b>${esc(p.displayName || p.handle)}</b><div class="dim">@${esc(p.handle)}</div>
-        <div class="pc-tags">${followsYouTag(followsYou.map((a) => a.slot))}</div></div>
+        <div class="pc-tags">${me ? `<span class="pc-tag">${badge(me.slot)} This is you</span>` : followsYouTag(followsYou.map((a) => a.slot))}</div></div>
     </div>
     ${p.description ? `<div class="pc-bio">${linkify(p.description)}</div>` : ''}
     <div class="pc-counts"><span><b>${fmtCount(p.followersCount)}</b> followers</span><span><b>${fmtCount(p.followsCount)}</b> following</span><span><b>${fmtCount(p.postsCount)}</b> posts</span>${p.createdAt ? `<span class="dim">joined ${new Date(p.createdAt).toLocaleDateString([], { month: 'short', year: 'numeric' })}</span>` : ''}</div>
@@ -4344,7 +4347,7 @@ function renderProfileCard(p) {
     <div class="pc-stats">Last ${st.days} days: ${st.posts} posts · ${st.replies} replies · ${st.reposts} reposts · ${last}${st.interactions ? ` · interacted with you ${st.interactions}×` : ''}</div>
     <div class="pc-actions">
       ${buttons}${muteBtn}
-      ${isSelf ? '' : '<button class="pc-btn" data-pc="posts">Their posts</button>'}
+      <button class="pc-btn" data-pc="posts">${isSelf ? 'Your posts' : 'Their posts'}</button>
       ${isSelf ? '' : '<button class="pc-btn" data-pc="list">Add to list…</button>'}
       <a class="pc-btn" href="https://bsky.app/profile/${esc(p.handle || p.did)}" target="_blank" rel="noopener">Open in Bluesky ↗</a>
     </div>`
@@ -4492,7 +4495,7 @@ $('#profileCard').addEventListener('click', async (e) => {
       }
       case 'posts':
         closeProfileCard()
-        return openProfilePanel(did)
+        return openProfilePanel(did, isOwn(did) ? ownPanelList() : panelList())
       case 'list':
         closeProfileCard()
         return openAddToList(did, p?.handle ?? did)
@@ -5140,6 +5143,7 @@ function renderAccounts() {
     ? `<ul class="ac-list">${s.accounts.map((a) => `<li>
         ${badge(a.slot)} <b>@${esc(a.handle)}</b>
         ${a.ok ? '' : `<span class="err">${esc(a.error ?? 'Not signed in')}</span>`}
+        ${a.ok && a.did ? `<button type="button" class="pc-btn" data-ac-profile="${esc(a.did)}" title="Your profile and recent posts">Profile</button>` : ''}
         ${a.source === 'dashboard'
           ? `<button type="button" class="pc-btn" data-ac-remove="${a.slot}">Remove</button>`
           : '<span class="dim" title="Set in the server settings file (.env)">server settings</span>'}
@@ -5190,7 +5194,21 @@ $('#acForm').addEventListener('submit', async (e) => {
   }
 })
 
+// Your own accounts, for the profile panel's ← / →
+function ownPanelList() {
+  return state.accounts.filter((a) => a.did).map((a) => a.did)
+}
+
+function isOwn(did) {
+  return state.accounts.some((a) => a.did === did)
+}
+
 $('#acList').addEventListener('click', async (e) => {
+  const prof = e.target.closest('[data-ac-profile]')
+  if (prof) {
+    $('#accountsDialog').close()
+    return openProfilePanel(prof.dataset.acProfile, ownPanelList())
+  }
   const btn = e.target.closest('[data-ac-remove]')
   if (!btn) return
   const slot = Number(btn.dataset.acRemove)
