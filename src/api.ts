@@ -957,6 +957,20 @@ export function startScheduler() {
   setInterval(() => postDue().catch(() => {}), 10_000)
 }
 
+// Text with its links, hashtags and mentions marked. A mention whose handle doesn't resolve (a typo, or a deleted
+// account) stays plain text: the library leaves its DID empty, and Bluesky refuses the whole post over it.
+export async function richText(text: string, agent: any) {
+  const rt = new RichText({ text })
+  await rt.detectFacets(agent)
+  if (rt.facets) {
+    const facets = rt.facets
+      .map((f) => ({ ...f, features: f.features.filter((x: any) => x.$type !== 'app.bsky.richtext.facet#mention' || x.did) }))
+      .filter((f) => f.features.length)
+    rt.facets = facets.length ? facets : undefined
+  }
+  return rt
+}
+
 // New post, reply (replyTo) or quote (quote) from one of your accounts
 // images: up to 4 of { data (base64), mime, alt, width, height }, already resized
 export async function compose(b: any) {
@@ -979,8 +993,7 @@ export async function compose(b: any) {
     return { bytes, mime, alt, width, height }
   })
 
-  const rt = new RichText({ text })
-  await rt.detectFacets(acct.agent)
+  const rt = await richText(text, acct.agent)
   if (rt.graphemeLength > 300) throw new HttpError(400, `Post is ${rt.graphemeLength} characters; the limit is 300`)
 
   const record: any = { text: rt.text, facets: rt.facets }
