@@ -130,6 +130,31 @@ The single-account lookup works well, but finding people means repeating it acco
 - 20 people added to 2 lists in one action show up in the Bluesky app.
 - All of it works at 375 px wide.
 
+### Your circle (December 2026)
+
+### Problem
+
+Discover only finds people through keywords. Good follows also come from the people you already like, reply to and repost, and from who they follow, but finding them means reading other accounts' follows one by one. Reviewing suggestions and pruning accounts that stopped posting are both manual.
+
+### Must have
+
+| Area | Requirement |
+| --- | --- |
+| Signals | Each account's own likes, reposts, replies and quotes; its 60 most-engaged accounts; who they follow and who follows them. |
+| Suggestions | Ranked per account with a reason on every row. Leaves out anyone any of your accounts follows or followed, Not interested, your own accounts, bots and feeds, and accounts quiet for 90 days. |
+| Separate accounts | Each account scored only from its own activity; your accounts never feed each other's circles; a person goes to one account only. Automatic follows and unfollows at random times in each account's usual hours, at most a few a day, never two accounts on the same day. |
+| Automation | Auditions at a score; follows after 3 weekly refreshes at the follow score (optionally only after you engaged while auditioning) from the account whose circle found them; unfollows of follows with no original post in 30 days. Follows and unfollows each Off, Test (only noted) or On; Test by default. |
+| Control | A log of everything done, with Undo (follow → unfollow and never suggest; unfollow → follow again and keep), Keep for unfollows, and the scores, limits and days adjustable. |
+
+### Out of scope
+
+- Using the people who interact with you as a signal (possible later), and automatic likes or reposts.
+
+### How we know it works
+
+- `npm test` covers reading actions, scoring, ownership, test and live follows, spacing, inactive unfollows, Undo and Keep.
+- After a week in Test, the Would follow and Would unfollow entries look right before either is switched On.
+
 ## Out of scope
 
 - Keeping analyses permanently, comparing two other accounts with each other, and the other account's interactions.

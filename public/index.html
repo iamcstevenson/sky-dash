@@ -148,6 +148,12 @@
     </section>
 
     <section id="discoverView" class="discover-view" hidden>
+      <div class="seg dv-kind" id="dvKind">
+        <button data-value="topics" class="on" title="People who post about your keywords">Topics</button>
+        <button data-value="circle" title="People around the accounts you like, reply to and repost">Your circle</button>
+      </div>
+      <div id="dvCircle" hidden></div>
+      <div id="dvTopics">
       <div class="trend-controls">
         <div class="seg" id="dvKeyword"></div>
         <div class="seg" id="dvMode">
@@ -161,6 +167,7 @@
       <div id="dvAuditions"></div>
       <div id="dvList" class="trend-list"></div>
       <div id="dvMore" class="feed-end"></div>
+      </div>
     </section>
 
     <section id="followsView" class="follows-view" hidden>

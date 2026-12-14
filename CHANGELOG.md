@@ -1,5 +1,9 @@
 # Changelog
 
+## December 2026
+
+- **Discover → Your circle:** follow suggestions for each account from what it likes, replies to, reposts and quotes, and who those people follow and are followed by, each with the reason. Optional automation: auditions on their own, follows after a steady score over 3 weeks (Test mode first), and unfollows of follows with no original post in 30 days (Test mode first), all spread out so your accounts' follows don't line up, with Undo and Keep.
+
 ## November 2026
 
 - **Back to the top:** click the **Skydash** name in the top left to scroll whatever tab you are on back to the top.
