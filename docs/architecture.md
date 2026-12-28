@@ -36,6 +36,7 @@ Each account's PDS ────────┘                │
 | `notifs.ts` | Notifications tab and Send via chat. |
 | `trending.ts` | Topic extraction and rising/popular/shared scoring. |
 | `discover.ts` | Suggestions and Audition. |
+| `circle.ts` | Your circle: each account's own likes, reposts, replies and quotes (`com.atproto.repo.listRecords` on its PDS, daily), its 60 most-engaged accounts, their follows and newest followers from the public AppView (weekly, 4 requests a second), per-account scores, and the daily automation: auditions, follow streaks, queued follows and unfollows at random times in each account's active hours (a 5-minute timer runs the due ones). |
 | `drafts.ts`, `video.ts` | Drafts (shared with Hub) and video upload. |
 | `feedgen.ts` | Optional public custom-feed server. |
 | `sync.ts`, `profileDetails.ts` | Read-only data for the Hub iPhone app. |
@@ -43,7 +44,7 @@ Each account's PDS ────────┘                │
 | `public/` | The dashboard page: `index.html`, `app.js`, `style.css`. |
 
 
-**Tests:** `npm test` runs `tests/*.test.ts` with Node's built-in test runner, on a throwaway database (`DB_PATH` in a temp folder) and a simulated signed-in account, so nothing reaches Bluesky. They cover `videos.ts` (word matching, #tag searches, the word cloud and both scopes of `videoPage`), near-duplicate keyword matches, and the search box's people and post search.
+**Tests:** `npm test` runs `tests/*.test.ts` with Node's built-in test runner, on a throwaway database (`DB_PATH` in a temp folder) and a simulated signed-in account, so nothing reaches Bluesky. They cover `videos.ts` (word matching, #tag searches, the word cloud and both scopes of `videoPage`), near-duplicate keyword matches, the search box's people and post search, and Your circle (reading actions, scoring, ownership across accounts, test and live follows, spreading out, inactive unfollows, Undo and Keep) against a simulated public API.
 
 ## Data
 
@@ -53,6 +54,7 @@ Everything lives in `data/skydash.db` (ignored by git). Main tables:
 - `follows`, `profiles`, `profile_details`, `author_activity`, `interactions`: follow stats.
 - `keywords`, `keyword_hits`, `keyword_groups`, `keyword_group_members`, `keyword_authors`, `group_authors`: keywords and rules.
 - `auditions`, `discover_dismissed`, `expert_follows`: Discover.
+- `my_actions`, `circle_edges`, `circle_seeds_fetched`, `circle_profiles`, `circle_scores`, `circle_owner`, `circle_auditions`, `circle_queue`, `circle_log`: Your circle. `ever_followed` (filled by a trigger on `follows`, with when it was first seen), `follow_activity`, `keep_follows` and `unfollow_queue`: inactive unfollows.
 - `ext_analyses`, `ext_stats`, `ext_groups`: other accounts' follows (single or grouped) and their 14-day stats, kept 24 hours.
 - `drafts`: drafts; their media files live in `data/drafts/<id>/`.
 - `sessions`, `kv`: sign-in sessions, stream cursor and other state.

@@ -11,6 +11,7 @@ A free, self-hosted dashboard for one to four Bluesky accounts. It runs on your 
 - **Videos:** the newest videos from people you follow or all of Bluesky, a cloud of the words they use to filter by, and search.
 - **Trending:** what's rising among the people you follow, with a summary of each topic.
 - **Discover:** people you don't follow who regularly post about your topics, with a side panel that sums up anyone from their last 100 posts.
+- **Your circle:** follow suggestions from what each account likes, replies to and reposts and the people around them, with optional automatic auditions, follows and unfollows of inactive accounts.
 - **Posting:** like, repost, reply and quote from any of your accounts, with images, video and alt text. Posts wait 2 minutes so you can fix typos, or schedule them for later. Share any post the way bsky.app does.
 - **Videos** play right in the feed, with a large viewer.
 
@@ -290,6 +291,27 @@ Filter by group or keyword (paused ones included, since their history still coun
 - **Follow** from either account, or **Not interested** to stop suggesting them. Both have Undo.
 
 Network signals refresh a minute after startup and every 6 hours, or with **Refresh signals**. Rankings need history, so they firm up after a week or more of keyword matches.
+
+### Your circle
+
+**Discover → Your circle** suggests people one account doesn't follow, from that account's own activity:
+
+1. **Your actions.** Every like, repost, reply and quote the account makes, read from its own records once a day.
+2. **Its circle.** The 60 accounts it engages with most. A like counts 1; a reply, repost or quote counts 3; older actions fade with a 6-month half-life.
+3. **One hop out.** Who each circle member follows (up to 500) and who follows them (their 300 newest followers), refreshed weekly from the public API.
+4. **Score.** Being followed by a circle member counts most, following one less, and a mutual follow more; each link is scaled by how much you engage with that member, and the total is discounted for very large accounts. People the account already likes or replies to get a boost. At least 3 links are needed otherwise.
+
+Left out: anyone any of your accounts follows or has followed, anyone marked **Not interested**, your own accounts, accounts that call themselves bots or feeds, and anyone without an original post in 90 days. Every suggestion says why it's there ("You gave them 18 likes · followed by @a, @b and 4 more in your circle").
+
+Each account is scored only from its own activity, your accounts never count toward each other's circles, and a person is only ever suggested to one of your accounts (the one where they score highest), so your accounts' public follows don't line up.
+
+Automation, for every account, set at the top of the tab:
+
+- **Automatic auditions** (on by default): people at the audition score (20) or more are auditioned, up to 5 a day per account. Auditions are private to Skydash.
+- **Automatic follows** (Off / **Test** / On; Test by default): someone auditioned for an account is followed from that account once they've stayed at the follow score (25) for 3 weekly refreshes in a row and, optionally, you liked or replied to them while they were auditioning. In Test it's only noted as **Would follow**. Follows go out at a random time in the account's usual hours, at most 2 a day per account, and never on the same day as another account's automatic follow or unfollow. An automatic audition whose score drops ends after 30 days.
+- **Unfollow inactive** (Off / **Test** / On; Test by default): follows with no original post (replies and reposts don't count; quotes do) in 30 days are unfollowed, a few a day per account, spread out the same way, and checked again just before. Follows Skydash first saw less than 30 days ago are left alone, and **Keep** protects anyone for good.
+
+**Done for you** lists everything that happened, newest first. **Undo** on a follow unfollows and stops suggesting them; on an unfollow it follows again from the same account and keeps them. **Coming up** lists queued follows and unfollows. Scores, limits and the number of days are under **Scores and limits**. The first run is 10 minutes after Skydash starts, then daily, or **Run now**.
 
 ## Phone access with Tailscale (free)
 

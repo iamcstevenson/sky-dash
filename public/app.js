@@ -1692,9 +1692,13 @@ for (const [id, key] of [['#trHours', 'hours'], ['#trWho', 'who']]) {
 
 // ---------- discover ----------
 
-const dv = { pick: '0', mode: 'all', data: null, shown: 30 } // pick: '0' all, '12' a keyword, 'g3' a group
+const dv = { kind: safeGet('dvKind') === 'circle' ? 'circle' : 'topics', pick: '0', mode: 'all', data: null, shown: 30 } // pick: '0' all, '12' a keyword, 'g3' a group
 
 async function loadDiscover() {
+  document.querySelectorAll('#dvKind button').forEach((b) => b.classList.toggle('on', b.dataset.value === dv.kind))
+  $('#dvTopics').hidden = dv.kind !== 'topics'
+  $('#dvCircle').hidden = dv.kind !== 'circle'
+  if (dv.kind === 'circle') return loadCircle()
   // Keywords list feeds the keyword switcher
   if (!state.kw.list.length) {
     try {
@@ -1745,7 +1749,8 @@ function renderDiscover() {
       ${d.auditions.map((a) => `<div class="dv-row" data-did="${esc(a.did)}">
         <button class="avatar-btn" data-profile="${esc(a.did)}"><img class="avatar" src="${esc(a.avatar ?? '')}" alt=""></button>
         <div class="dv-main">
-          <div><b data-profile="${esc(a.did)}">${esc(a.displayName || a.handle)}</b> <span class="dim">@${esc(a.handle)}</span></div>
+          <div><b data-profile="${esc(a.did)}">${esc(a.displayName || a.handle)}</b> <span class="dim">@${esc(a.handle)}</span>
+            ${a.forSlot ? `<span class="kw-tag" title="Found through ${esc(acctName(a.forSlot))}'s circle; an automatic follow would come from that account">${badge(a.forSlot)} circle</span>` : ''}</div>
           <div class="dv-why">Since ${new Date(a.startedAt).toLocaleDateString()}: ${a.postsSince} posts, ${a.onTopicSince} on your topics · ${a.posts14d} posts in the last 14 days</div>
           <div class="dv-actions">
             <button class="pc-btn" data-dv="posts" data-did="${esc(a.did)}" data-handle="${esc(a.handle)}">Their posts</button>
@@ -1811,6 +1816,196 @@ $('#discoverView').addEventListener('click', (e) => {
   if (b) discoverAction(b)
 })
 
+// ---------- discover: your circle ----------
+// Suggestions from one account's own likes, replies, reposts and quotes and the people around them, plus what
+// was done automatically: auditions, follows and unfollows (each Off, Test or On).
+
+const cc = { slot: null, data: null, shown: 30 }
+
+$('#dvKind').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-value]')
+  if (!b) return
+  dv.kind = b.dataset.value
+  safeSet('dvKind', dv.kind)
+  loadDiscover()
+})
+
+async function loadCircle() {
+  if (!cc.slot || !state.accounts.some((a) => a.slot === cc.slot)) cc.slot = state.actAs
+  if (!cc.data) $('#dvCircle').innerHTML = '<div class="feed-end">Loading…</div>'
+  try {
+    cc.data = await api(`/api/circle?slot=${cc.slot}`)
+    renderCircle()
+  } catch (err) {
+    $('#dvCircle').innerHTML = `<div class="feed-end">Couldn't load your circle: ${esc(err.message)}</div>`
+  }
+}
+
+const CC_ACTIONS = {
+  audition: ['Auditioning', ''],
+  ended: ['Audition ended', ''],
+  would_follow: ['Would follow', 'test'],
+  followed: ['Followed', 'done'],
+  would_unfollow: ['Would unfollow', 'test'],
+  unfollowed: ['Unfollowed', 'done'],
+  kept: ['Kept', ''],
+  undone: ['Undone', ''],
+}
+
+function ccWhy(r) {
+  if (!r) return ''
+  if ('lastOriginalMs' in r) return r.lastOriginalMs ? `No original post since ${new Date(r.lastOriginalMs).toLocaleDateString()}` : 'No original posts found'
+  const you = [
+    r.like ? `${r.like} like${r.like === 1 ? '' : 's'}` : '',
+    r.reply ? `${r.reply} repl${r.reply === 1 ? 'y' : 'ies'}` : '',
+    r.repost ? `${r.repost} repost${r.repost === 1 ? '' : 's'}` : '',
+    r.quote ? `${r.quote} quote${r.quote === 1 ? '' : 's'}` : '',
+  ].filter(Boolean)
+  const list = (handles, total) => {
+    const shown = handles.map((h) => `@${esc(h)}`).join(', ')
+    return total > handles.length ? `${shown} and ${total - handles.length} more` : shown
+  }
+  return [
+    you.length ? `You gave them <b>${you.join(', ')}</b>` : '',
+    r.followedBy.length ? `followed by ${list(r.followedBy, r.links)} in your circle` : '',
+    r.follows.length && !r.followedBy.length ? `follows ${list(r.follows, r.links)} in your circle` : '',
+  ].filter(Boolean).join(' · ')
+}
+
+function ccModeSeg(key, value) {
+  return `<span class="seg" data-cc-set="${key}">${['off', 'test', 'on']
+    .map((v) => `<button data-value="${v}" class="${value === v ? 'on' : ''}">${v === 'off' ? 'Off' : v === 'test' ? 'Test' : 'On'}</button>`).join('')}</span>`
+}
+
+function renderCircle() {
+  const d = cc.data
+  const s = d.settings
+  const when = (ms) => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const acctPick = state.accounts.length > 1
+    ? `<div class="seg" id="ccAcct">${state.accounts.map((a) => `<button data-slot="${a.slot}" class="${a.slot === cc.slot ? 'on' : ''}">${badge(a.slot)} @${esc(a.handle)}</button>`).join('')}</div>`
+    : ''
+  const ran = d.running ? 'Running now…' : d.lastRunMs ? `Last run ${ago(new Date(d.lastRunMs).toISOString())} ago.` : 'First run is 10 minutes after Skydash starts, then daily.'
+  const settings = `<div class="card cc-settings">
+    <div class="cc-line"><span>Automatic auditions</span>
+      <label><input type="checkbox" data-cc-check="autoAudition" ${s.autoAudition ? 'checked' : ''}> at a score of ${s.auditionScore} or more, up to ${s.auditionsPerDay} a day per account</label></div>
+    <div class="cc-line"><span>Automatic follows</span>${ccModeSeg('follow', s.follow)}
+      <small class="dim">after ${s.weeks} weekly refreshes in a row at ${s.followScore}+${s.needEngagement ? ', and you liked or replied to them while auditioning' : ''}</small></div>
+    <div class="cc-line"><span>Unfollow inactive</span>${ccModeSeg('unfollow', s.unfollow)}
+      <small class="dim">no original post (not replies or reposts) in ${s.quietDays} days</small></div>
+    <details><summary>Scores and limits</summary>
+      <div class="cc-line"><span>Audition score</span><input type="number" data-cc-num="auditionScore" value="${s.auditionScore}" min="1"></div>
+      <div class="cc-line"><span>Follow score</span><input type="number" data-cc-num="followScore" value="${s.followScore}" min="1">
+        for <input type="number" data-cc-num="weeks" value="${s.weeks}" min="1" max="12"> weeks</div>
+      <div class="cc-line"><span>Engagement</span><label><input type="checkbox" data-cc-check="needEngagement" ${s.needEngagement ? 'checked' : ''}> Only follow people you liked or replied to while auditioning</label></div>
+      <div class="cc-line"><span>Per account per day</span><input type="number" data-cc-num="auditionsPerDay" value="${s.auditionsPerDay}" min="0" max="20"> auditions,
+        <input type="number" data-cc-num="followsPerDay" value="${s.followsPerDay}" min="0" max="5"> follows,
+        <input type="number" data-cc-num="unfollowsPerDay" value="${s.unfollowsPerDay}" min="0" max="20"> unfollows</div>
+      <div class="cc-line"><span>Inactive after</span><input type="number" data-cc-num="quietDays" value="${s.quietDays}" min="14" max="365"> days</div>
+      <div class="cc-line"><span>End auditions after</span><input type="number" data-cc-num="endAfterDays" value="${s.endAfterDays}" min="7" max="120"> days if the score drops</div>
+    </details>
+    <div class="cc-line"><small class="dim">${ran} ${d.actions} of ${esc(acctName(cc.slot))}'s likes, replies, reposts and quotes read; its circle is ${d.circleSize} accounts. Test means nothing public happens: it's only noted below.</small>
+      <button class="secondary" id="ccRun" ${d.running ? 'disabled' : ''}>Run now</button></div>
+    ${d.error ? `<div class="cc-line"><small class="dim">⚠️ ${esc(d.error)}</small></div>` : ''}
+  </div>`
+
+  const undoable = { audition: 'Undo', would_follow: 'Not interested', followed: 'Undo', would_unfollow: 'Keep', unfollowed: 'Undo' }
+  const latest = new Map()
+  for (const l of d.log) if (!latest.has(l.did)) latest.set(l.did, l.id)
+  const log = d.log.length
+    ? `<section class="trend-section cc-log"><div class="trend-section-head"><h3>Done for you</h3><small>Newest first, for ${esc(acctName(cc.slot))}</small></div>
+      ${d.log.slice(0, 50).map((l) => {
+        const [label, cls] = CC_ACTIONS[l.action] ?? [l.action, '']
+        const canUndo = undoable[l.action] && latest.get(l.did) === l.id
+        return `<div class="dv-row" data-did="${esc(l.did)}">
+          <button class="avatar-btn" data-profile="${esc(l.did)}"><img class="avatar" loading="lazy" src="${esc(l.avatar ?? '')}" alt=""></button>
+          <div class="dv-main">
+            <div><span class="cc-act ${cls}">${label}</span> <b data-profile="${esc(l.did)}">${esc(l.displayName || l.handle)}</b> <span class="dim">@${esc(l.handle)} · ${when(l.at)}</span></div>
+            <div class="dv-why">${ccWhy(l.reason)}</div>
+            ${canUndo ? `<div class="dv-actions"><button class="pc-btn" data-dv="posts" data-did="${esc(l.did)}" data-handle="${esc(l.handle)}">Their posts</button>
+              <button class="link-btn" data-dv="ccundo" data-id="${l.id}" data-did="${esc(l.did)}" data-handle="${esc(l.handle)}">${undoable[l.action]}</button></div>` : ''}
+          </div></div>`
+      }).join('')}</section>`
+    : ''
+
+  const upcoming = [
+    ...d.candidates.filter((c) => c.followAt).map((c) => ({ ...c, what: 'Follow', at: c.followAt })),
+    ...d.unfollowing.map((u) => ({ ...u, what: 'Unfollow', at: u.dueMs })),
+  ].sort((a, b) => a.at - b.at)
+  const queue = upcoming.length
+    ? `<section class="trend-section"><div class="trend-section-head"><h3>Coming up</h3><small>Spread out over each account's usual hours, never two accounts on one day</small></div>
+      ${upcoming.map((u) => `<div class="dv-row" data-did="${esc(u.did)}">
+        <div class="dv-main"><div><span class="cc-act">${u.what}</span> <b data-profile="${esc(u.did)}">${esc(u.displayName || u.handle)}</b> <span class="dim">@${esc(u.handle)} · ${when(u.at)}</span>
+          ${u.what === 'Unfollow' ? `<button class="link-btn" data-dv="cckeep" data-did="${esc(u.did)}" data-handle="${esc(u.handle)}">Keep</button>` : ''}</div></div></div>`).join('')}</section>`
+    : ''
+
+  const list = d.candidates.slice(0, cc.shown)
+  const people = list.length
+    ? `<section class="trend-section"><div class="trend-section-head"><h3>Suggested for ${esc(acctName(cc.slot))}</h3><small>${d.candidates.length} people</small></div>
+      ${list.map((c) => {
+        const status = c.auditioning
+          ? c.auditioning.mine ? `<span class="cc-act">${c.auditioning.auto ? 'Auditioning (automatic)' : 'Auditioning'}</span>` : '<span class="cc-act">Auditioning for another account</span>'
+          : ''
+        return `<div class="dv-row" data-did="${esc(c.did)}">
+          <button class="avatar-btn" data-profile="${esc(c.did)}"><img class="avatar" loading="lazy" src="${esc(c.avatar ?? '')}" alt=""></button>
+          <div class="dv-main">
+            <div><b data-profile="${esc(c.did)}">${esc(c.displayName || c.handle)}</b> <span class="dim">@${esc(c.handle)}</span> ${status}
+              ${c.streak ? `<span class="cc-streak" title="Weekly refreshes in a row at the follow score or more">${Math.min(c.streak, s.weeks)} of ${s.weeks} weeks</span>` : ''}</div>
+            <div class="dv-why">${ccWhy(c.reason)}</div>
+            <div class="dv-actions">
+              <button class="pc-btn" data-dv="posts" data-did="${esc(c.did)}" data-handle="${esc(c.handle)}">Their posts</button>
+              ${c.auditioning ? '' : `<button class="pc-btn" data-dv="ccaudition" data-did="${esc(c.did)}" data-handle="${esc(c.handle)}" title="Collect their posts for a while without following; counts toward an automatic follow from this account">Audition</button>`}
+              <button class="pc-btn follow" data-dv="follow" data-slot="${cc.slot}" data-did="${esc(c.did)}">${badge(cc.slot)} Follow</button>
+              <button class="link-btn" data-dv="dismiss" data-did="${esc(c.did)}" data-handle="${esc(c.handle)}">Not interested</button>
+            </div></div>
+          <span class="dv-score" title="Circle score">${c.score}</span></div>`
+      }).join('')}
+      ${d.candidates.length > cc.shown ? '<div class="feed-end"><button class="link-btn" id="ccMore">Show more</button></div>' : ''}</section>`
+    : `<div class="feed-end">${d.running || !d.lastRunMs ? 'Scores fill in after the first run.' : 'No one scores high enough yet. Like, reply to and repost more and this fills in.'}</div>`
+
+  $('#dvCircle').innerHTML = `${acctPick}
+    <div class="fv-note">People ${esc(acctName(cc.slot))} doesn't follow, found through the 60 accounts it likes, replies to, reposts and quotes most: who those accounts follow and who follows them, plus people it already engages with. Each account is scored only from its own activity, and a person is only ever suggested to one of your accounts.</div>
+    ${settings}${queue}${log}${people}`
+}
+
+$('#dvCircle').addEventListener('click', async (e) => {
+  const acct = e.target.closest('#ccAcct button[data-slot]')
+  if (acct) {
+    cc.slot = Number(acct.dataset.slot)
+    cc.shown = 30
+    return loadCircle()
+  }
+  if (e.target.closest('#ccMore')) {
+    cc.shown += 30
+    return renderCircle()
+  }
+  if (e.target.closest('#ccRun')) {
+    await api('/api/circle/run', {})
+    toast('Running: reading likes and replies, then who your circle follows. This can take a few minutes.')
+    return setTimeout(loadCircle, 1500)
+  }
+  const mode = e.target.closest('[data-cc-set] button[data-value]')
+  if (mode) {
+    const key = mode.closest('[data-cc-set]').dataset.ccSet
+    const value = mode.dataset.value
+    if (value === 'on' && !confirm(key === 'follow'
+      ? 'Turn on automatic follows? People who qualify will be followed publicly from the account whose circle found them.'
+      : 'Turn on automatic unfollows? Follows with no original post in the set number of days will be unfollowed publicly, a few a day.')) return
+    await api('/api/circle/settings', { [key]: value })
+    return loadCircle()
+  }
+  const b = e.target.closest('[data-dv]')
+  if (b) discoverAction(b)
+})
+
+$('#dvCircle').addEventListener('change', async (e) => {
+  const check = e.target.closest('[data-cc-check]')
+  const num = e.target.closest('[data-cc-num]')
+  if (check) await api('/api/circle/settings', { [check.dataset.ccCheck]: check.checked })
+  else if (num) await api('/api/circle/settings', { [num.dataset.ccNum]: Number(num.value) })
+  else return
+  loadCircle()
+})
+
 // Follow, Audition, Not interested… from a Discover row or the side panel
 async function discoverAction(b) {
   const did = b.dataset.did
@@ -1844,6 +2039,21 @@ async function discoverAction(b) {
         return loadDiscover()
       case 'unaudition':
         await api('/api/discover/audition', { did, start: false })
+        return loadDiscover()
+      case 'ccaudition':
+        await api('/api/circle/audition', { did, slot: cc.slot })
+        toast(`Auditioning @${handle} for ${acctName(cc.slot)}`)
+        return loadDiscover()
+      case 'ccundo': {
+        const res = await api('/api/circle/undo', { id: Number(b.dataset.id) })
+        toast(res.refollowed ? `Followed @${handle} again; it won't be unfollowed automatically`
+          : res.unfollowed ? `Unfollowed @${handle}; won't suggest them again`
+          : b.textContent === 'Keep' ? `Keeping @${handle}` : `Won't suggest @${handle} again`)
+        return loadDiscover()
+      }
+      case 'cckeep':
+        await api('/api/circle/keep', { did, keep: true })
+        toast(`Keeping @${handle}: never unfollowed automatically`)
         return loadDiscover()
       case 'dismiss':
         await api('/api/discover/dismiss', { did })

@@ -16,6 +16,7 @@ import { isEnglish } from './lang.ts'
 import { judgeRow, judge, rulesFor, saveRules, setAuthor, suggestedAuthors, searchText, type Verdict } from './rules.ts'
 import { listGroups, memberIds, setMembers, addMembers, createGroup, removeGroup, updateGroup, setKeywordGroups, removeFromGroup, keywordsFor, keepLooseKeywords, orderKeywords, orderGroups } from './groups.ts'
 import { discover, dismiss, audition, auditionList, refreshDiscover, discoverStatus, clearDiscoverCache } from './discover.ts'
+import { circleView, saveCircleSettings, runCircle, undoLog, keepFollow, startCircleAudition, auditionOwners } from './circle.ts'
 import { uploadLimits, jobStatus, videoEmbed } from './video.ts'
 import { videoPage, HOURS as VIDEO_HOURS, type VideoQuery } from './videos.ts'
 import { groupedNotifications, unreadCounts, markSeen, profilesFor, recentChats, searchPeople, sendPostViaChat } from './notifs.ts'
@@ -445,7 +446,9 @@ const routes: Record<string, Handler> = {
   'GET /api/discover': async (q) => {
     const kw = Number(q.get('kw')) || null
     const group = Number(q.get('group')) || null
-    return { ...discover(kw, q.get('mode') ?? 'all', group), auditions: auditionList() }
+    const owners = auditionOwners()
+    const auditions = auditionList().map((a) => ({ ...a, forSlot: owners.get(a.did) ?? null }))
+    return { ...discover(kw, q.get('mode') ?? 'all', group), auditions }
   },
   'POST /api/discover/dismiss': async (_q, b) => {
     dismiss(String(b.did), !!b.undo)
@@ -458,6 +461,24 @@ const routes: Record<string, Handler> = {
   'POST /api/discover/refresh': async () => {
     refreshDiscover().catch(() => {})
     return { refreshing: true, ...discoverStatus }
+  },
+
+  // ---------- your circle: automatic auditions, follows and unfollows ----------
+
+  'GET /api/circle': async (q) => circleView(account(q.get('slot')).did!),
+  'POST /api/circle/settings': async (_q, b) => saveCircleSettings(b),
+  'POST /api/circle/run': async () => {
+    runCircle().catch(() => {})
+    return { running: true }
+  },
+  'POST /api/circle/undo': async (_q, b) => undoLog(Number(b.id)),
+  'POST /api/circle/keep': async (_q, b) => {
+    keepFollow(String(b.did), b.keep !== false)
+    return { ok: true }
+  },
+  'POST /api/circle/audition': async (_q, b) => {
+    startCircleAudition(account(b.slot).did!, String(b.did), false)
+    return { ok: true }
   },
 
   // ---------- keywords ----------

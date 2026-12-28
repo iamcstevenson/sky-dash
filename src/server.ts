@@ -14,6 +14,7 @@ import { startKeywordPolling } from './keywords.ts'
 import { startFeedgen } from './feedgen.ts'
 import { startNotificationSync } from './notifications.ts'
 import { startDiscoverRefresh } from './discover.ts'
+import { startCircle } from './circle.ts'
 import { uploadVideo } from './video.ts'
 import { receiveMedia, mediaFile } from './drafts.ts'
 import { startMutedSync } from './muted.ts'
@@ -182,6 +183,7 @@ async function main() {
   startFeedgen()
   startNotificationSync()
   startDiscoverRefresh()
+  startCircle()
   startScheduler()
   startMutedSync()
   refreshProfileCounts().catch(() => {})
